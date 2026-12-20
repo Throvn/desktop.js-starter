@@ -113,7 +113,6 @@ func setupFonts(location string) {
 		Fatalf("Could not create '/assets/fonts/Roboto-Regular.ttf' at '%s'\n%v\n", location, err)
 	}
 	file.Write(robotoFont)
-	file.WriteString(`.internals/`)
 	file.Close()
 }
 
@@ -142,21 +141,33 @@ var darwinArm64Engine []byte
 //go:embed templates/djs-x86_64-linux
 var linuxAmd64Engine []byte
 
-func setupEngine(location string, platform string) string {
-	switch platform {
-	case "darwin":
-		return setupEngineArch(location, platform, "arm64")
-	case "linux":
-		return setupEngineArch(location, platform, "x86_64")
+//go:embed templates/djs-aarch64-linux
+var linuxArm64Engine []byte
+
+// Returns the file name of the engine and the engine itself for the given platform and architecture.
+// The architecture can be given in the golang (amd64, arm64) or the platform naming scheme (x86_64, aarch64).
+// Exits if there is no engine for the combination.
+func getEngine(platform string, arch string) (string, []byte) {
+	switch platform + "/" + normalizeArch(arch) {
+	case "darwin/arm64":
+		return "djs-arm64-darwin", darwinArm64Engine
+	case "linux/amd64":
+		return "djs-x86_64-linux", linuxAmd64Engine
+	case "linux/arm64":
+		return "djs-aarch64-linux", linuxArm64Engine
 	}
 
-	Fatalf("Unknown platform. Cannot set up an engine for %s\n", platform)
+	Fatalf("There is no engine for %s on %s yet.\nAvailable are: darwin on arm64, linux on amd64 and arm64", platform, arch)
 
-	return ""
+	return "", nil
 }
 
-func setupEngineArch(location string, platform string, architecture string) string {
-	binPath := filepath.Join(location, "djs-"+architecture+"-"+platform)
+// Writes the engine for the given platform and architecture into the given directory.
+// Returns the path of the engine.
+func setupEngine(location string, platform string, arch string) string {
+	engineName, engine := getEngine(platform, arch)
+
+	binPath := filepath.Join(location, engineName)
 	file, err := os.Create(binPath)
 	if err != nil {
 		teardownProject(location)
@@ -164,12 +175,7 @@ func setupEngineArch(location string, platform string, architecture string) stri
 	}
 	defer file.Close()
 
-	switch platform {
-	case "darwin":
-		_, err = io.Copy(file, bytes.NewReader(darwinArm64Engine))
-	case "linux":
-		_, err = io.Copy(file, bytes.NewReader(linuxAmd64Engine))
-	}
+	_, err = io.Copy(file, bytes.NewReader(engine))
 	if err != nil {
 		teardownProject(location)
 		Fatalf("Could not write engine binary to '%s': %v", binPath, err)
@@ -185,7 +191,10 @@ func setupEngineArch(location string, platform string, architecture string) stri
 
 }
 
-func InitProject(location string, platform string) {
+func InitProject(location string, platform string, arch string) {
+	// Exit before anything is created, if there is no engine for the target.
+	getEngine(platform, arch)
+
 	absPath, absErr := filepath.Abs(location)
 	if absErr != nil {
 		Fatalf("Could not get absolute path of '%s'", location)
@@ -222,7 +231,7 @@ func InitProject(location string, platform string) {
 	setupGitignore(location)
 	setupIniFile(name, location)
 	setupFonts(location)
-	setupEngine(filepath.Join(location, ".internals"), platform)
+	setupEngine(filepath.Join(location, ".internals"), platform, arch)
 
 	Infof("Created '%s'", absPath)
 	os.Chdir(location)

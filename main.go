@@ -15,8 +15,8 @@ var version string
 
 func main() {
 
-	if runtime.GOOS != "darwin" {
-		Info("Desktop.js is currently only available for macOS.\nYou are not running on macOS.\nContribute to make it available on more platforms!")
+	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
+		Info("Desktop.js is currently only available for macOS and Linux.\nYou are running on neither of them.\nContribute to make it available on more platforms!")
 	}
 
 	flag.Usage = func() {
@@ -24,7 +24,7 @@ func main() {
 		fmt.Fprintf(os.Stderr, `
 init <location>        | Creates a new project at the specified location
 watch <location>       | Starts live reload for the given project
-bundle <app_name>      | Creates an appbundle (only macOS and linux)
+bundle <app_name>      | Creates an app bundle (macOS) or an AppImage (linux)
 version                | Prints the current starter version
 help                   | Prints this help
 		`)
@@ -36,7 +36,7 @@ help                   | Prints this help
 	switch command {
 	case "init":
 		var location = filepath.Clean(flag.Arg(1))
-		InitProject(location, *platformParam)
+		InitProject(location, *platformParam, *sysArch)
 	case "watch":
 		var location = filepath.Clean(flag.Arg(1))
 		Watch(location)
