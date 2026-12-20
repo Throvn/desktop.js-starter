@@ -1,16 +1,16 @@
 # Desktop.js CLI
 
 > [!NOTE]
-> Only works on macOS using ARM processors right now.
+> Works on macOS using ARM processors and on Linux (x86_64 and aarch64).
 
 ## Installation
 
-Since I've only tested on mac, I'm assuming you are on a mac with an M-series chip.
-
 1. Go to the github releases page.
-2. Download `djs` (it's the compiled binary)
-3. Move the binary to ` /usr/local/bin/`
+2. Download the binary for your platform (e.g. `djs-darwin-arm64` or `djs-linux-amd64`) and rename it to `djs`.
+3. Move the binary to ` /usr/local/bin/` and make sure it is executable (`chmod +x /usr/local/bin/djs`).
 4. In the terminal run `djs help` to test if the executable is accessible.
+
+On Linux the apps are drawn using OpenGL on X11, so you need a working graphics driver (e.g. Mesa) and an X server (or XWayland).
 
 ### Build
 
@@ -93,13 +93,19 @@ Needs to be started in the project root.
 Observes the `source/` directory for changes and rebundles the output.
 The rebundled changes are then loaded and displayed.
 
+If the `.internals/` directory is missing (e.g. after cloning a project) or was created on another platform, the engine and the type definitions are created again.
+
 ---
 
 ```shell
-djs bundle
+djs bundle <app_name>
+# e.g. djs bundle MyCoolApp
 ```
 
-Needs to be started in the project root.
-Currently works only on macOS.
-Bundles the code together with the engine into an app bundle.
-The app bundle will be created inside of project root.
+Needs to be started in the project root, after the code was built by `djs watch`.
+Bundles the code together with the engine and creates the result inside of the project root:
+
+- On macOS an app bundle (`<app_name>.app`).
+- On Linux an [AppImage](https://appimage.org) (`<app_name>.AppImage`), which also contains the `assets/` directory. If there is an `assets/icon.png` it is used as the icon. The AppImage runtime is downloaded from GitHub while bundling, so an internet connection is required.
+
+Use `--arch` to bundle for another architecture than the one you are on (e.g. `djs bundle MyCoolApp --arch arm64`).

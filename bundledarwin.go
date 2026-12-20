@@ -51,7 +51,7 @@ func createAppBundleDarwin(name string) {
 	}
 	bundleLocation = filepath.Join(bundleLocation, "Contents")
 
-	var enginePath = setupEngine(filepath.Join(bundleLocation, "MacOS"), "darwin")
+	var enginePath = setupEngine(filepath.Join(bundleLocation, "MacOS"), "darwin", "arm64")
 
 	os.Rename(enginePath, filepath.Join(bundleLocation, "MacOS", name))
 

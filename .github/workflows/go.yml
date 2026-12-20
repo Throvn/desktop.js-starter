@@ -5,7 +5,7 @@ name: Go Release
 
 on:
   push:
-    branch: [main]
+    branches: [main]
 
 permissions:
   contents: write

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -113,19 +114,20 @@ func startEngine(stopChan <-chan struct{}, projectLocation string) {
 		Fatalf("Could not get absolute path of '%s'", projectLocation)
 	}
 
-	var binaryLocation string
-	if runtime.GOOS == "darwin" {
-		binaryLocation = filepath.Join(location, ".internals/djs-arm64-darwin")
-	} else {
-		Fatalf("No engine for target: %s", runtime.GOOS)
-	}
-
-	absBinaryLocation, err := filepath.Abs(binaryLocation)
-	if err != nil {
-		Fatalf("Could not get absolute path of engine\n%v", err)
+	// The engine is not part of the repository of a project (.internals is ignored),
+	// and the project could have been initialized on another platform.
+	// So create the engine for the current platform if it is not there yet.
+	engineName, _ := getEngine(runtime.GOOS, runtime.GOARCH)
+	absBinaryLocation := filepath.Join(location, ".internals", engineName)
+	if _, err := os.Stat(absBinaryLocation); errors.Is(err, os.ErrNotExist) {
+		setupFolders(location)
+		setupTsTypes(location)
+		setupEngine(filepath.Join(location, ".internals"), runtime.GOOS, runtime.GOARCH)
 	}
 
 	cmd := exec.Command(absBinaryLocation, "run", filepath.Join(location, ".internals/javascript/index.js"))
+	// Paths inside of the app (e.g. to assets) are relative to the project root.
+	cmd.Dir = location
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 
@@ -133,10 +135,20 @@ func startEngine(stopChan <-chan struct{}, projectLocation string) {
 		Fatalf("Failed to start engine: %v", err)
 	}
 
+	// Always wait for the engine, otherwise it stays around as a zombie process after it exited.
+	exited := make(chan struct{})
 	go func() {
-		<-stopChan // wait for stop signal
-		if err := cmd.Process.Kill(); err != nil {
-			log.Printf("[Watch] Failed to kill process: %v", err)
+		cmd.Wait()
+		close(exited)
+	}()
+
+	go func() {
+		select {
+		case <-stopChan: // wait for stop signal
+			if err := cmd.Process.Kill(); err != nil {
+				log.Printf("[Watch] Failed to kill process: %v", err)
+			}
+		case <-exited: // the engine was closed by the user
 		}
 	}()
 }
